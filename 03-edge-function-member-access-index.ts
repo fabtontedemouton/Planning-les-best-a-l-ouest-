@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
       userId = credential.user_id
     } else {
       const pinHash = await bcrypt.hash(pinText, 12)
-      const randomPassword = `${crypto.randomUUID()}-${crypto.randomUUID()}-Aa9!`
+      const randomPassword = crypto.randomUUID()
       const { data: created, error: createError } = await admin.auth.admin.createUser({
         email, password: randomPassword, email_confirm: true, user_metadata: { display_name: displayName },
       })
