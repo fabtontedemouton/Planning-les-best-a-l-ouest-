@@ -1,5 +1,5 @@
 
-name: Construire APK Android V2
+name: Construire BEST A L'OUEST V2
 
 on:
   workflow_dispatch:
@@ -13,8 +13,9 @@ permissions:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Récupérer le dépôt
+      - name: Recuperer le depot
         uses: actions/checkout@v4
 
       - name: Installer Node
@@ -28,80 +29,156 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Préparer les fichiers web
-        run: |
-          mkdir -p www assets
-          cp index.html app.js config.js style.css manifest.webmanifest icon-512.png www/
-
-      - name: Installer Capacitor et les outils d'icône
+      - name: Installer les dependances
         run: |
           npm install
           npm install --no-save @capacitor/assets sharp
 
-      - name: Ajouter Android
+      - name: Preparer les ressources web
         run: |
-          if [ ! -d android ]; then npx cap add android; fi
+          mkdir -p www
+          cp index.html app.js config.js style.css manifest.webmanifest icon-512.png www/
 
-      - name: Générer les icônes Android
+      - name: Ajouter Android si necessaire
         run: |
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+
+      - name: Generer les icones Android
+        run: |
+          mkdir -p assets
+          mkdir -p android/app/src/main/res
+
           node --input-type=module <<'NODE'
           import sharp from 'sharp';
           import fs from 'node:fs';
+
           const source = 'icon-512.png';
-          if (!fs.existsSync(source)) throw new Error('icon-512.png introuvable');
-          await sharp(source).resize(1024, 1024, { fit: 'contain', background: { r: 16, g: 25, b: 20, alpha: 0 } }).png().toFile('assets/icon-only.png');
-          await sharp(source).resize(900, 900, { fit: 'contain' }).png().toFile('assets/icon-foreground.png');
-          await sharp({ create: { width: 2732, height: 2732, channels: 4, background: { r: 16, g: 25, b: 20, alpha: 1 } } })
-            .composite([{ input: await sharp(source).resize(900, 900, { fit: 'contain' }).png().toBuffer(), gravity: 'centre' }])
-            .png().toFile('assets/splash.png');
+
+          if (!fs.existsSync(source)) {
+            throw new Error('icon-512.png introuvable');
+          }
+
+          await sharp(source)
+            .resize(1024, 1024, { fit: 'contain' })
+            .png()
+            .toFile('assets/icon-only.png');
+
+          await sharp(source)
+            .resize(900, 900, { fit: 'contain' })
+            .png()
+            .toFile('assets/icon-foreground.png');
+
+          await sharp({
+            create: {
+              width: 1024,
+              height: 1024,
+              channels: 4,
+              background: { r: 16, g: 25, b: 20, alpha: 1 }
+            }
+          }).png().toFile('assets/icon-background.png');
+
+          await sharp({
+            create: {
+              width: 2732,
+              height: 2732,
+              channels: 4,
+              background: { r: 16, g: 25, b: 20, alpha: 1 }
+            }
+          })
+          .composite([{
+            input: await sharp(source)
+              .resize(900, 900, { fit: 'contain' })
+              .png()
+              .toBuffer(),
+            gravity: 'centre'
+          }])
+          .png()
+          .toFile('assets/splash.png');
           NODE
+
           npx capacitor-assets generate --android
           npx cap sync android
 
-      - name: Préparer la signature permanente
+      - name: Verifier et creer les ressources manquantes
+        run: |
+          RES="android/app/src/main/res"
+
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            DIR="$RES/mipmap-$density"
+            mkdir -p "$DIR"
+
+            if [ ! -f "$DIR/ic_launcher_background.png" ]; then
+              mkdir -p "$DIR"
+              case "$density" in
+                mdpi) SIZE=48 ;;
+                hdpi) SIZE=72 ;;
+                xhdpi) SIZE=96 ;;
+                xxhdpi) SIZE=144 ;;
+                xxxhdpi) SIZE=192 ;;
+              esac
+
+              npx --yes sharp-cli -i assets/icon-background.png \
+                -o "$DIR/ic_launcher_background.png" resize "$SIZE" "$SIZE"
+            fi
+          done
+
+      - name: Configurer la signature Android
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/best-a-l-ouest-v2.keystore
         run: |
-          test -n "$ANDROID_KEYSTORE_BASE64" || (echo "Secret ANDROID_KEYSTORE_BASE64 manquant" && exit 1)
-          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "Secret ANDROID_KEYSTORE_PASSWORD manquant" && exit 1)
-          test -n "$ANDROID_KEY_PASSWORD" || (echo "Secret ANDROID_KEY_PASSWORD manquant" && exit 1)
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/best-a-l-ouest-v2.keystore"
-          test -s "$RUNNER_TEMP/best-a-l-ouest-v2.keystore"
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_PASSWORD"
+
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/best-a-l-ouest-v2.jks"
+
+          test -s "$RUNNER_TEMP/best-a-l-ouest-v2.jks"
+
           python3 - <<'PY'
           from pathlib import Path
           import re
-          p = Path('android/app/build.gradle')
+
+          p = Path("android/app/build.gradle")
+          if not p.exists():
+              raise SystemExit("android/app/build.gradle introuvable")
+
           s = p.read_text()
-          if 'signingConfigs {' not in s:
-              s = re.sub(r'(android\s*\{)', r'''\1
+
+          if "signingConfigs {" not in s:
+              s = re.sub(
+                  r"(android\s*\{)",
+                  r'''\1
               signingConfigs {
                   release {
-                      storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                      storeFile file(System.getenv("KEYSTORE_FILE"))
                       storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
                       keyAlias "bestalouestv2"
                       keyPassword System.getenv("ANDROID_KEY_PASSWORD")
                   }
               }
-          ''', s, count=1)
-          s = re.sub(r'(buildTypes\s*\{\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', s, count=1)
-          if 'signingConfig signingConfigs.release' not in s:
-              raise SystemExit('Impossible de configurer la signature release')
+          ''',
+                  s,
+                  count=1
+              )
+
+          if "signingConfig signingConfigs.release" not in s:
+              s = re.sub(
+                  r"(buildTypes\s*\{\s*release\s*\{)",
+                  r"\1\n            signingConfig signingConfigs.release",
+                  s,
+                  count=1
+              )
+
           p.write_text(s)
           PY
 
-      - name: Vérifier les ressources Android
-        run: |
-          test -f android/app/src/main/res/mipmap-hdpi/ic_launcher.png
-          test -f android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
-          test -f android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-          test -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-
-      - name: Compiler l'APK signé
+      - name: Compiler APK signe
         env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/best-a-l-ouest-v2.keystore
+          KEYSTORE_FILE: ${{ runner.temp }}/best-a-l-ouest-v2.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
@@ -109,14 +186,17 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease
 
-      - name: Vérifier le paquet et la signature
+      - name: Verifier la signature
         run: |
-          APK=android/app/build/outputs/apk/release/app-release.apk
+          APK="android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose "$APK"
+
+          APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner"
+          "$APKSIGNER" verify --verbose "$APK"
+
           sha256sum "$APK"
 
-      - name: Publier l'APK V2
+      - name: Publier APK signe
         uses: actions/upload-artifact@v4
         with:
           name: BEST-A-LOUEST-V2-APK-SIGNE
