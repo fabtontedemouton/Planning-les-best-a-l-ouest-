@@ -1,0 +1,32 @@
+BEST À L'OUEST — V2 — PACK COMPLET
+=================================
+
+Ce ZIP regroupe les sources Android/web V2, les ressources, la fonction Edge
+member-access, le schéma SQL initial et la migration du mode mandaté.
+
+CONTENU
+-------
+- workv2/ : projet de l'application (sources, icônes, configuration Capacitor,
+  workflow GitHub Actions et fonction Supabase).
+- DOCUMENTATION/01-schema-initial.sql : schéma initial de la base.
+- DOCUMENTATION/02-migration-mandat.sql : migration ajoutant participate/mandated.
+- DOCUMENTATION/03-edge-function-member-access-index.ts : copie autonome de la
+  fonction Edge member-access.
+
+IMPORTANT
+---------
+1. Le schéma initial et la migration ont déjà été exécutés avec succès par
+   l'utilisateur sur le projet Supabase best-a-l-ouest-v2.
+   Ne pas les relancer inutilement.
+2. La fonction Edge doit être vérifiée et déployée dans Supabase avant usage.
+   La présence du fichier dans le ZIP ne signifie pas qu'elle est déployée.
+3. Le projet n'est pas un APK compilé. Il faut l'importer dans GitHub, configurer
+   les secrets nécessaires, lancer le workflow Android et tester l'APK.
+4. La V1 et le projet Supabase planning-best-a-l-ouest ne doivent pas être modifiés.
+5. Le PIN à 4 chiffres est un choix fonctionnel demandé, mais un PIN court reste
+   moins robuste qu'un mot de passe long. Ne réutilisez pas un code bancaire.
+
+Ce paquet rassemble les fichiers préparés dans cette conversation. Il ne garantit
+pas que tous les parcours de l'application soient déjà validés sur appareils :
+inscription, connexion multi-téléphone, invitations, acceptations et mode mandaté
+doivent encore être testés de bout en bout.

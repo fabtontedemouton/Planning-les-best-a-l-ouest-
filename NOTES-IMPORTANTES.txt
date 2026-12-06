@@ -1,0 +1,4 @@
+La V2 est une application parallèle à la V1.
+Ne pas exécuter les anciens scripts SQL de l'historique pour installer cette V2.
+Le projet Supabase existant est réutilisé sans migration automatique.
+Le schéma de référence de la table availability est dans schema.sql.

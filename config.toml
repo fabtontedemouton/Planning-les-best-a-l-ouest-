@@ -1,0 +1,2 @@
+[functions.member-access]
+verify_jwt = false
