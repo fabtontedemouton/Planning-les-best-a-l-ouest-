@@ -1,0 +1,126 @@
+
+name: Construire APK Android V2
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Installer Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Préparer les fichiers web
+        run: |
+          mkdir -p www assets
+          cp index.html app.js config.js style.css manifest.webmanifest icon-512.png www/
+
+      - name: Installer Capacitor et les outils d'icône
+        run: |
+          npm install
+          npm install --no-save @capacitor/assets sharp
+
+      - name: Ajouter Android
+        run: |
+          if [ ! -d android ]; then npx cap add android; fi
+
+      - name: Générer les icônes Android
+        run: |
+          node --input-type=module <<'NODE'
+          import sharp from 'sharp';
+          import fs from 'node:fs';
+          const source = 'icon-512.png';
+          if (!fs.existsSync(source)) throw new Error('icon-512.png introuvable');
+          await sharp(source).resize(1024, 1024, { fit: 'contain', background: { r: 16, g: 25, b: 20, alpha: 0 } }).png().toFile('assets/icon-only.png');
+          await sharp(source).resize(900, 900, { fit: 'contain' }).png().toFile('assets/icon-foreground.png');
+          await sharp({ create: { width: 2732, height: 2732, channels: 4, background: { r: 16, g: 25, b: 20, alpha: 1 } } })
+            .composite([{ input: await sharp(source).resize(900, 900, { fit: 'contain' }).png().toBuffer(), gravity: 'centre' }])
+            .png().toFile('assets/splash.png');
+          NODE
+          npx capacitor-assets generate --android
+          npx cap sync android
+
+      - name: Préparer la signature permanente
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/best-a-l-ouest-v2.keystore
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || (echo "Secret ANDROID_KEYSTORE_BASE64 manquant" && exit 1)
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "Secret ANDROID_KEYSTORE_PASSWORD manquant" && exit 1)
+          test -n "$ANDROID_KEY_PASSWORD" || (echo "Secret ANDROID_KEY_PASSWORD manquant" && exit 1)
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/best-a-l-ouest-v2.keystore"
+          test -s "$RUNNER_TEMP/best-a-l-ouest-v2.keystore"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('android/app/build.gradle')
+          s = p.read_text()
+          if 'signingConfigs {' not in s:
+              s = re.sub(r'(android\s*\{)', r'''\1
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias "bestalouestv2"
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+          ''', s, count=1)
+          s = re.sub(r'(buildTypes\s*\{\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', s, count=1)
+          if 'signingConfig signingConfigs.release' not in s:
+              raise SystemExit('Impossible de configurer la signature release')
+          p.write_text(s)
+          PY
+
+      - name: Vérifier les ressources Android
+        run: |
+          test -f android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+          test -f android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
+          test -f android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+          test -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+
+      - name: Compiler l'APK signé
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/best-a-l-ouest-v2.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Vérifier le paquet et la signature
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose "$APK"
+          sha256sum "$APK"
+
+      - name: Publier l'APK V2
+        uses: actions/upload-artifact@v4
+        with:
+          name: BEST-A-LOUEST-V2-APK-SIGNE
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+          
