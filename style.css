@@ -150,3 +150,35 @@ textarea{width:100%;margin-top:7px;border:1px solid var(--line);background:#101a
 .job-mode-option input{margin-top:4px;accent-color:#69bd79}
 .job-mode-option span{display:flex;flex-direction:column;gap:3px}
 .job-mode-option small{color:var(--muted,#aab4ad);font-size:.84rem;line-height:1.35}
+/* Badges calendrier plus lisibles */
+.day-team-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin-top: 3px;
+  width: 100%;
+}
+
+.day-person-row {
+  width: 100%;
+  min-height: 14px;
+  padding: 2px 5px;
+  font-size: 9px;
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+@media (max-width: 430px) {
+  .day {
+    min-height: 78px;
+  }
+
+  .day-person-row {
+    min-height: 13px;
+    padding: 2px 4px;
+    font-size: 8px;
+  }
+                        }
