@@ -613,3 +613,171 @@ $('dayViewNotes').onclick=()=>{ $('dayActionMenu').hidden=true; openDayNote(sele
 $('saveDayNote').onclick=saveDayNote;
 
 init();
+// ===== V2.1 — GESTION DE L'ÉQUIPE =====
+
+async function callMemberManage(payload) {
+  const { data, error } = await db.functions.invoke('member-manage', {
+    body: payload
+  });
+
+  if (error) throw new Error(error.message || 'Erreur Supabase');
+  if (data?.error) throw new Error(data.error);
+  if (!data?.ok) throw new Error('Opération non confirmée');
+
+  return data;
+}
+
+// AJOUTER UN TONDEUR
+async function addTeamMember() {
+  const displayName = prompt('Nom du nouveau tondeur :');
+  if (displayName === null) return;
+
+  const name = displayName.trim();
+  if (name.length < 2 || name.length > 32) {
+    return toast('Nom invalide : 2 à 32 caractères.');
+  }
+
+  const pin = prompt('Code PIN personnel à 4 chiffres :');
+  if (pin === null) return;
+
+  if (!/^\d{4}$/.test(pin)) {
+    return toast('Le PIN doit contenir 4 chiffres.');
+  }
+
+  try {
+    await callMemberManage({
+      action: 'create',
+      display_name: name,
+      pin
+    });
+
+    toast('Tondeur ajouté !');
+    await refresh();
+  } catch (e) {
+    toast('Erreur : ' + e.message);
+  }
+}
+
+// MODIFIER UN TONDEUR
+async function editTeamMember(userId, currentName) {
+  const displayName = prompt('Nouveau nom :', currentName);
+  if (displayName === null) return;
+
+  const name = displayName.trim();
+  if (name.length < 2 || name.length > 32) {
+    return toast('Nom invalide.');
+  }
+
+  const pin = prompt('Nouveau PIN à 4 chiffres (vide pour conserver l’ancien) :');
+  if (pin === null) return;
+
+  if (pin !== '' && !/^\d{4}$/.test(pin)) {
+    return toast('PIN invalide.');
+  }
+
+  try {
+    await callMemberManage({
+      action: 'update',
+      user_id: userId,
+      display_name: name,
+      pin
+    });
+
+    toast('Profil modifié !');
+    await refresh();
+  } catch (e) {
+    toast('Erreur : ' + e.message);
+  }
+}
+
+// SUPPRIMER DÉFINITIVEMENT UN TONDEUR
+async function removeTeamMember(userId, name) {
+  if (userId === me?.id) {
+    return toast('Tu ne peux pas supprimer ton propre compte.');
+  }
+
+  const confirmation = confirm(
+    'Supprimer définitivement ' + name + ' ?\n\n' +
+    'Ses disponibilités, invitations et chantiers créés seront supprimés.\n' +
+    'Cette action est irréversible.'
+  );
+
+  if (!confirmation) return;
+
+  try {
+    await callMemberManage({
+      action: 'delete',
+      user_id: userId
+    });
+
+    toast('Tondeur supprimé.');
+    await refresh();
+  } catch (e) {
+    toast('Erreur : ' + e.message);
+  }
+}
+
+// AFFICHAGE DE L'ÉQUIPE
+function renderTeam() {
+  const ordered = [...members];
+
+  $('teamlist').innerHTML = `
+    <div class="card">
+      <button type="button" id="addTeamMemberBtn">
+        ＋ AJOUTER UN TONDEUR
+      </button>
+    </div>
+
+    ${ordered.map(m => `
+      <div class="card team-member-card">
+        <h3>✂️ ${esc(m.display_name)}
+          ${m.user_id === me?.id ? ' · MOI' : ''}
+        </h3>
+
+        <p>Membre de l'équipe · droits identiques</p>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button"
+            class="edit-team-member"
+            data-user-id="${esc(m.user_id)}">
+            MODIFIER
+          </button>
+
+          ${m.user_id !== me?.id ? `
+            <button type="button"
+              class="delete-team-member"
+              data-user-id="${esc(m.user_id)}">
+              SUPPRIMER
+            </button>
+          ` : ''}
+        </div>
+      </div>
+    `).join('')}
+  `;
+
+  $('addTeamMemberBtn').onclick = addTeamMember;
+
+  document.querySelectorAll('.edit-team-member').forEach(button => {
+    button.onclick = () => {
+      const member = members.find(
+        m => m.user_id === button.dataset.userId
+      );
+
+      if (member) {
+        editTeamMember(member.user_id, member.display_name);
+      }
+    };
+  });
+
+  document.querySelectorAll('.delete-team-member').forEach(button => {
+    button.onclick = () => {
+      const member = members.find(
+        m => m.user_id === button.dataset.userId
+      );
+
+      if (member) {
+        removeTeamMember(member.user_id, member.display_name);
+      }
+    };
+  });
+  }
