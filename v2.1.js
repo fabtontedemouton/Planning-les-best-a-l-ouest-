@@ -369,6 +369,132 @@
     loadClients();
   }
 
+function installJobCreationV21() {
+  const button = $('createJob');
+  if (!button || button._v21Installed) return;
+
+  button._v21Installed = true;
+
+  button.onclick = async () => {
+    const title = $('jname').value.trim();
+    const day = $('jdate').value;
+    const clientId = $('jclient')?.value || null;
+    const address = $('jaddress')?.value.trim() || null;
+    const sheepRaw = $('jsheepCount')?.value.trim() || '';
+    const sheepCount = sheepRaw === '' ? null : Number(sheepRaw);
+    const note = $('jnote').value.trim();
+
+    if (!title || !day) {
+      return toast('Vérifie le nom et la date');
+    }
+
+    if (!me?.id) {
+      return toast('Reconnecte-toi avant de proposer un chantier.');
+    }
+
+    if (
+      sheepRaw !== '' &&
+      (!Number.isInteger(sheepCount) || sheepCount < 0)
+    ) {
+      return toast('Vérifie le nombre de moutons.');
+    }
+
+    const proposerMode =
+      document.querySelector('input[name="jobMode"]:checked')?.value === 'mandated'
+        ? 'mandated'
+        : 'participate';
+
+    const selected = [
+      ...new Set(
+        [...document.querySelectorAll('#memberchecks input:checked')]
+          .map(x => x.value)
+          .filter(id => id && id !== me.id)
+      )
+    ];
+
+    if (proposerMode === 'mandated' && selected.length === 0) {
+      return toast('En mode mandaté, invite au moins un tondeur.');
+    }
+
+    button.disabled = true;
+    button.textContent = 'ENVOI EN COURS…';
+
+    try {
+      const { data: job, error } = await db
+        .from('jobs')
+        .insert({
+          created_by: me.id,
+          title,
+          day,
+          start_time: '00:00',
+          end_time: '23:59',
+          note,
+          proposer_mode: proposerMode,
+          status: 'scheduled',
+          client_id: clientId,
+          address,
+          sheep_count: sheepCount
+        })
+        .select()
+        .single();
+
+      if (error) {
+        throw new Error('Création impossible : ' + error.message);
+      }
+
+      if (!job?.id) {
+        throw new Error('Le chantier créé n’a pas été retourné par Supabase.');
+      }
+
+      const rows = [
+        ...(proposerMode === 'participate'
+          ? [{ job_id: job.id, user_id: me.id, status: 'accepted' }]
+          : []),
+        ...selected.map(user_id => ({
+          job_id: job.id,
+          user_id,
+          status: 'invited'
+        }))
+      ];
+
+      const result = await db.from('job_participants').insert(rows);
+
+      if (result.error) {
+        await db.from('jobs')
+          .update({ status: 'cancelled' })
+          .eq('id', job.id)
+          .eq('created_by', me.id);
+
+        throw new Error(
+          'Chantier créé, mais invitations non enregistrées : ' +
+          result.error.message
+        );
+      }
+
+      toast('Chantier créé avec succès !');
+
+      $('jname').value = '';
+      $('jnote').value = '';
+      if ($('jclient')) $('jclient').value = '';
+      if ($('jaddress')) $('jaddress').value = '';
+      if ($('jsheepCount')) $('jsheepCount').value = '';
+
+      document.querySelector(
+        'input[name="jobMode"][value="participate"]'
+      ).checked = true;
+
+      showPanel('');
+      await refresh();
+
+    } catch (error) {
+      toast(error.message || 'Erreur lors de la création du chantier.');
+    } finally {
+      button.disabled = false;
+      button.innerHTML = 'ENVOYER LES INVITATIONS <span>→</span>';
+    }
+  };
+  }
+   
   function addCalendarJobSummary() {
     if (typeof drawCalendar !== 'function' || drawCalendar._v21) return;
 
@@ -421,6 +547,7 @@
   function install() {
     addV21Interface();
     addJobFields();
+    installJobCreationV21(); 
     addCalendarJobSummary();
 
     const oldRefresh = window.refresh;
