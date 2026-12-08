@@ -351,15 +351,20 @@
 
     firstLabel.after(block);
 
-    $('jclient').onchange = async () => {
-      if ($('jclient').value === '__new__') {
-        openClientEditor();
-        $('jclient').value = '';
-      } else {
-        const client = clients.find(c => c.id === $('jclient').value);
-        if (client?.address) $('jaddress').value = client.address;
-      }
-    };
+    $('jclient').onchange = () => {
+  const selectedId = $('jclient').value;
+
+  if (selectedId === '__new__') {
+    openClientEditor();
+    $('jclient').value = '';
+    return;
+  }
+
+  const client = clients.find(c => c.id === selectedId);
+
+  // Toujours effacer l'ancienne adresse avant de charger la nouvelle.
+  $('jaddress').value = client?.address || '';
+};
 
     $('quickNewClient').onclick = () => {
       openClientEditor();
