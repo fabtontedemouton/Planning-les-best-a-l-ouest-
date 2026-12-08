@@ -37,7 +37,7 @@ jobs:
       - name: Preparer les ressources web
         run: |
           mkdir -p www
-          cp index.html app.js config.js style.css manifest.webmanifest icon-512.png www/
+          cp index.html app.js v2.1.js config.js style.css manifest.webmanifest icon-512.png www/
 
       - name: Ajouter Android si necessaire
         run: |
