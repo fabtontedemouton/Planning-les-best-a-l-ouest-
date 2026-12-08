@@ -82,37 +82,52 @@
     }
   }
 
-  async function saveClient(existingId = null) {
-    const name = $('clientNameInput')?.value.trim();
-    if (!name) return notify('Le nom du client est obligatoire.');
+  
+async function saveClient(existingId = null) {
+  const name = $('clientNameInput')?.value.trim();
+  if (!name) return notify('Le nom du client est obligatoire.');
 
-    const payload = {
-      name,
-      phone: $('clientPhoneInput')?.value.trim() || null,
-      address: $('clientAddressInput')?.value.trim() || null,
-      comment: $('clientCommentInput')?.value.trim() || null
-    };
+  const payload = {
+    name,
+    phone: $('clientPhoneInput')?.value.trim() || null,
+    address: $('clientAddressInput')?.value.trim() || null,
+    comment: $('clientCommentInput')?.value.trim() || null
+  };
 
-    try {
-      let request;
+  try {
+    let request;
 
-      if (existingId) {
-        request = await db.from('clients')
-          .update(payload).eq('id', existingId);
-      } else {
-        payload.created_by = me.id;
-        request = await db.from('clients').insert(payload);
-      }
-
-      if (request.error) throw request.error;
-
-      notify(existingId ? 'Client modifié.' : 'Client ajouté.');
-      $('clientEditor').hidden = true;
-      await loadClients();
-    } catch (error) {
-      notify('Enregistrement impossible : ' + error.message);
+    if (existingId) {
+      request = await db.from('clients')
+        .update(payload)
+        .eq('id', existingId);
+    } else {
+      payload.created_by = me.id;
+      request = await db.from('clients')
+        .insert(payload)
+        .select('id')
+        .single();
     }
+
+    if (request.error) throw request.error;
+
+    const savedId = existingId || request.data?.id;
+
+    $('clientEditor').hidden = true;
+    await loadClients();
+
+    if (savedId && $('jclient')) {
+      $('jclient').value = savedId;
+      $('jaddress').value = payload.address || '';
+    }
+
+    notify(existingId ? 'Client modifié.' : 'Client ajouté et sélectionné.');
+
+  } catch (error) {
+    notify('Enregistrement impossible : ' + error.message);
   }
+}
+   
 
   function openClientEditor(client = null) {
     $('clientEditor').hidden = false;
