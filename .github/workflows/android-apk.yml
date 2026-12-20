@@ -110,7 +110,6 @@ jobs:
             mkdir -p "$DIR"
 
             if [ ! -f "$DIR/ic_launcher_background.png" ]; then
-              mkdir -p "$DIR"
               case "$density" in
                 mdpi) SIZE=48 ;;
                 hdpi) SIZE=72 ;;
@@ -176,6 +175,27 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Configurer le miroir Maven
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+
+          cat > "$HOME/.gradle/init.d/maven-mirror.gradle" <<'EOF'
+          allprojects {
+            buildscript {
+              repositories {
+                maven {
+                  url 'https://maven-central.storage-download.googleapis.com/maven2'
+                }
+              }
+            }
+            repositories {
+              maven {
+                url 'https://maven-central.storage-download.googleapis.com/maven2'
+              }
+            }
+          }
+          EOF
+
       - name: Compiler APK signe
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/best-a-l-ouest-v2.jks
@@ -203,4 +223,3 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
-          
