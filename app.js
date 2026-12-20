@@ -374,22 +374,124 @@ function renderRequests() {
   });
 }
 
-function renderJobs() {
-  const list=jobs.filter(j=>j.day>=dateISO(today())).slice(0,12);
-  $('joblist').innerHTML=list.length?'':'<p class="muted">Pas encore de chantier programmé.</p>';
 
-  list.forEach(j=>{
-    const ps=participants.filter(p=>p.job_id===j.id);
-    const names=ps.filter(p=>p.status==='accepted').map(p=>memberName(p.user_id));
-    const c=document.createElement('div');
-    c.className='card';
-    const isMandated=j.proposer_mode==='mandated';
-    const proposer=memberName(j.created_by);
-    c.innerHTML=`<h3>🐑 ${esc(j.title)}</h3><p>${esc(j.day)}</p><p><b>${jobConfirmed(j.id)?'🔵 CONFIRMÉ':'🟡 EN ATTENTE DES RÉPONSES'}</b></p><p>📋 ${isMandated?'Mandaté par':'Proposé par'} ${esc(proposer)}${isMandated?' · ne participe pas':''}</p><p>✂️ ${names.map(esc).join(' · ')||'En attente des réponses'}</p>${j.note?`<p>📝 ${noteHtml(j.note)}</p>`:''}${j.created_by===me.id?'<div class="card-actions"><button class="reject delete-job">ANNULER LE CHANTIER</button></div>':''}`;
-    const del=c.querySelector('.delete-job');
-    if(del)del.onclick=()=>deleteJob(j.id,j.title);
+function renderJobs() {
+  const list = jobs
+    .filter(j => j.status !== 'cancelled' && j.day >= dateISO(today()))
+    .slice(0, 20);
+
+  $('joblist').innerHTML = list.length
+    ? ''
+    : '<p class="muted">Pas encore de chantier programmé.</p>';
+
+  list.forEach(j => {
+    const ps = participants.filter(p => p.job_id === j.id);
+    const names = ps
+      .filter(p => p.status === 'accepted')
+      .map(p => memberName(p.user_id));
+
+    const c = document.createElement('div');
+    c.className = 'card job-card';
+
+    const isMandated = j.proposer_mode === 'mandated';
+    const proposer = memberName(j.created_by);
+
+    c.innerHTML = `
+      <h3>🐑 ${esc(j.title)}</h3>
+      <p>📅 ${esc(j.day)}</p>
+      <p><b>${jobConfirmed(j.id)
+        ? '🔵 CONFIRMÉ'
+        : '🟡 EN ATTENTE DES RÉPONSES'}</b></p>
+      <p>📋 ${isMandated ? 'Mandaté par' : 'Proposé par'}
+        ${esc(proposer)}${isMandated ? ' · ne participe pas' : ''}</p>
+      <p>✂️ ${names.map(esc).join(' · ') || 'En attente des réponses'}</p>
+      ${j.note ? `<p>📝 ${noteHtml(j.note)}</p>` : ''}
+      ${j.created_by === me.id ? `
+        <div class="card-actions job-actions">
+          <button type="button" class="edit-job">MODIFIER</button>
+          <button type="button" class="delete-job">SUPPRIMER</button>
+        </div>
+      ` : ''}
+    `;
+
+    const edit = c.querySelector('.edit-job');
+    if (edit) edit.onclick = () => editJob(j.id);
+
+    const del = c.querySelector('.delete-job');
+    if (del) del.onclick = () => deleteJob(j.id, j.title);
+
     $('joblist').append(c);
   });
+}
+
+async function editJob(id) {
+  const job = jobs.find(j => j.id === id);
+
+  if (!job || job.created_by !== me.id) {
+    return toast('Seul le créateur peut modifier ce chantier.');
+  }
+
+  const title = prompt('Nom du chantier :', job.title);
+  if (title === null) return;
+  if (!title.trim()) return toast('Le nom est obligatoire.');
+
+  const day = prompt('Date du chantier (AAAA-MM-JJ) :', job.day);
+  if (day === null) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    return toast('Date invalide.');
+  }
+
+  const note = prompt('Commentaire / adresse :', job.note || '');
+  if (note === null) return;
+
+  const { error } = await db.from('jobs')
+    .update({
+      title: title.trim(),
+      day,
+      note
+    })
+    .eq('id', id)
+    .eq('created_by', me.id);
+
+  if (error) return toast('Modification impossible : ' + error.message);
+
+  toast('Chantier modifié.');
+  await refresh();
+}
+
+async function deleteJob(id, title) {
+  const job = jobs.find(j => j.id === id);
+
+  if (!job || job.created_by !== me.id) {
+    return toast('Seul le créateur peut supprimer ce chantier.');
+  }
+
+  if (!confirm(
+    `Supprimer définitivement le chantier « ${title} » et ses invitations ?`
+  )) return;
+
+  // On supprime d'abord les invitations liées à ce chantier.
+  const { error: participantsError } = await db
+    .from('job_participants')
+    .delete()
+    .eq('job_id', id);
+
+  if (participantsError) {
+    return toast('Suppression des invitations impossible : ' +
+      participantsError.message);
+  }
+
+  const { error } = await db.from('jobs')
+    .delete()
+    .eq('id', id)
+    .eq('created_by', me.id);
+
+  if (error) {
+    return toast('Suppression du chantier impossible : ' + error.message);
+  }
+
+  toast('Chantier supprimé définitivement.');
+  await refresh();
 }
 
 function renderTeam() {
