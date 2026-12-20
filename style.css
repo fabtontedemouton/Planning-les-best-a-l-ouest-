@@ -274,3 +274,151 @@ textarea{width:100%;margin-top:7px;border:1px solid var(--line);background:#101a
     min-width: 210px;
   }
 }
+
+/* =================================
+   EQUIPE — DESIGN MOBILE V2.1
+================================= */
+
+.team-add-button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 76px;
+  padding: 14px;
+  margin: 0 0 16px;
+  border: 1px solid #718c50;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #35482c, #243322);
+  color: #eaf3df;
+  text-align: left;
+}
+
+.team-button-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: #b6d56b;
+  color: #172016;
+  font-size: 27px;
+  font-weight: 700;
+}
+
+.team-add-button strong,
+.team-add-button small {
+  display: block;
+}
+
+.team-add-button strong {
+  font-size: 14px;
+  letter-spacing: .4px;
+}
+
+.team-add-button small {
+  margin-top: 5px;
+  color: #b9c9ad;
+  font-size: 11px;
+}
+
+.team-list {
+  display: grid;
+  gap: 12px;
+}
+
+.team-member-card {
+  display: block !important;
+  width: 100%;
+  min-width: 0;
+  padding: 15px !important;
+  margin: 0 !important;
+  border: 1px solid #354638;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #19251d, #101a14);
+}
+
+.team-member-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.team-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 43px;
+  height: 43px;
+  border-radius: 13px;
+  background: #b6d56b20;
+  color: #b6d56b;
+  font-size: 22px;
+}
+
+.team-member-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.team-member-info h3 {
+  margin: 0;
+  color: #f0f4eb;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.team-member-info p {
+  margin: 5px 0 0;
+  color: #9eac9d;
+  font-size: 11px;
+}
+
+.team-you {
+  padding: 5px 9px;
+  border-radius: 20px;
+  background: #b6d56b20;
+  color: #b6d56b;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.team-member-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin-top: 15px;
+}
+
+.team-member-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px 6px;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .3px;
+}
+
+.team-edit-button {
+  border: 1px solid #9dbd5d;
+  background: #b6d56b;
+  color: #172016;
+}
+
+.team-delete-button {
+  border: 1px solid #754440;
+  background: #482b29;
+  color: #ffb1a8;
+}
+
+.team-member-actions button:active,
+.team-add-button:active {
+  transform: scale(.98);
+  filter: brightness(1.15);
+}
