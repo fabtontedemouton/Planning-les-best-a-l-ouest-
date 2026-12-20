@@ -499,14 +499,6 @@ function renderTeam() {
   $('teamlist').innerHTML=ordered.map(m=>`<div class="card team-member-card"><div><h3>✂️ ${esc(m.display_name)} ${m.user_id===me.id?'· MOI':''}</h3><p>Membre de l’équipe · droits identiques</p></div></div>`).join('')||'<p class="muted">Aucun membre.</p>';
 }
 
-async function deleteJob(id,title) {
-  const job=jobs.find(j=>j.id===id);
-  if(!job || job.created_by!==me.id)return toast('Seul le créateur peut annuler sa proposition.');
-  if(!confirm(`Annuler le chantier « ${title} » ?`))return;
-  const {error}=await db.from('jobs').update({status:'cancelled'}).eq('id',id).eq('created_by',me.id);
-  if(error)return toast('Annulation impossible : '+error.message);
-  toast('Chantier annulé'); await refresh();
-}
 
 async function answer(id,status) {
   const {error}=await db.from('job_participants').update({
