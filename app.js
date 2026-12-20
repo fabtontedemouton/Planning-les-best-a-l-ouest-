@@ -812,66 +812,74 @@ async function removeTeamMember(userId, name) {
 }
 
 // AFFICHAGE DE L'ÉQUIPE
+
 function renderTeam() {
-  const ordered = [...members];
+  const ordered = [...members].sort((a, b) =>
+    (a.user_id === me.id ? -1 : 0) -
+    (b.user_id === me.id ? -1 : 0)
+  );
 
   $('teamlist').innerHTML = `
-    <div class="card">
-      <button type="button" id="addTeamMemberBtn">
-        ＋ AJOUTER UN TONDEUR
-      </button>
-    </div>
+    <button type="button" class="team-add-button" id="addTeamMemberBtn">
+      <span class="team-button-icon">＋</span>
+      <span>
+        <strong>AJOUTER UN TONDEUR</strong>
+        <small>Créer un nouveau profil</small>
+      </span>
+    </button>
 
-    ${ordered.map(m => `
-      <div class="card team-member-card">
-        <h3>✂️ ${esc(m.display_name)}
-          ${m.user_id === me?.id ? ' · MOI' : ''}
-        </h3>
+    <div class="team-list">
+      ${ordered.map(m => `
+        <article class="card team-member-card">
+          <div class="team-member-heading">
+            <div class="team-avatar">✂</div>
+            <div class="team-member-info">
+              <h3>${esc(m.display_name)}</h3>
+              <p>${m.user_id === me.id ? 'Ton compte · MOI' : 'Membre de l’équipe'}</p>
+            </div>
+            ${m.user_id === me.id
+              ? '<span class="team-you">MOI</span>'
+              : ''}
+          </div>
 
-        <p>Membre de l'équipe · droits identiques</p>
-
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button"
-            class="edit-team-member"
-            data-user-id="${esc(m.user_id)}">
-            MODIFIER
-          </button>
-
-          ${m.user_id !== me?.id ? `
+          <div class="team-member-actions">
             <button type="button"
-              class="delete-team-member"
-              data-user-id="${esc(m.user_id)}">
-              SUPPRIMER
+              class="team-edit-button"
+              data-edit-member="${esc(m.user_id)}">
+              ✎ MODIFIER
             </button>
-          ` : ''}
-        </div>
-      </div>
-    `).join('')}
+
+            ${m.user_id !== me.id ? `
+              <button type="button"
+                class="team-delete-button"
+                data-delete-member="${esc(m.user_id)}">
+                ✕ SUPPRIMER
+              </button>
+            ` : ''}
+          </div>
+        </article>
+      `).join('')}
+    </div>
   `;
 
   $('addTeamMemberBtn').onclick = addTeamMember;
 
-  document.querySelectorAll('.edit-team-member').forEach(button => {
+  document.querySelectorAll('[data-edit-member]').forEach(button => {
     button.onclick = () => {
       const member = members.find(
-        m => m.user_id === button.dataset.userId
+        m => m.user_id === button.dataset.editMember
       );
-
-      if (member) {
-        editTeamMember(member.user_id, member.display_name);
-      }
+      if (member) editTeamMember(member.user_id, member.display_name);
     };
   });
 
-  document.querySelectorAll('.delete-team-member').forEach(button => {
+  document.querySelectorAll('[data-delete-member]').forEach(button => {
     button.onclick = () => {
       const member = members.find(
-        m => m.user_id === button.dataset.userId
+        m => m.user_id === button.dataset.deleteMember
       );
-
-      if (member) {
-        removeTeamMember(member.user_id, member.display_name);
-      }
+      if (member) removeTeamMember(member.user_id, member.display_name);
     };
   });
-  }
+}
+
