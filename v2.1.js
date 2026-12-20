@@ -34,7 +34,7 @@
       updateClientPicker();
     } catch (error) {
       console.error('Chargement clients :', error);
-      notify('Erreur de chargement des clients : ' + error.message);
+      notify('Accès clients refusé. Vérifie les droits Supabase : ' + error.message);
     }
   }
 
